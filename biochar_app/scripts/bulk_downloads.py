@@ -20,6 +20,7 @@ heavy ETL work.
 from __future__ import annotations
 
 import io
+import os
 import zipfile
 from pathlib import Path
 from typing import Any, Optional
@@ -27,6 +28,8 @@ from typing import Any, Optional
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
 from biochar_app.config.core import GRANULARITY_NAME_MAPPING
 
 from biochar_app.config.paths import (
@@ -49,6 +52,7 @@ from biochar_app.config.irrigation_config import (
 )
 
 from biochar_app.scripts.data_loading import load_logger_data, load_weather_data
+from biochar_app.scripts.prebuilt_logger_download import archive_name, open_current_archive
 from biochar_app.scripts.readme_builders import (
     build_file_dataset_readme,
     build_management_readme,
@@ -227,6 +231,42 @@ def _load_logger_download_df(year: int, resolution: str) -> pd.DataFrame:
             status_code=500,
             detail=f"Failed to load logger data for year={year}, resolution={resolution}: {e}",
         )
+
+def build_logger_download_files(
+    year: int, resolution: str, unit_system: str
+) -> list[tuple[str, bytes]]:
+    """Build the same logger export files for requests and offline publishing."""
+    files: list[tuple[str, bytes]] = []
+    logger_df = _load_logger_download_df(year=year, resolution=resolution)
+    csv_bytes = logger_df.to_csv(index=False).encode("utf-8")
+    files.append((f"biochar_loggers_{year}_{resolution}.csv", csv_bytes))
+
+    ratios_pq = _logger_ratios_parquet_path(year, resolution)
+    ratios_included = False
+    if ratios_pq is not None and ratios_pq.exists():
+        ratios_df = _read_parquet_df(ratios_pq)
+        numeric_columns = ratios_df.select_dtypes(include="number").columns
+        ratios_df[numeric_columns] = ratios_df[numeric_columns].round(3)
+        ratios_bytes = ratios_df.to_csv(index=False).encode("utf-8")
+        files.append(
+            (f"biochar_loggers_{year}_{resolution}_ratios.csv", ratios_bytes)
+        )
+        ratios_included = True
+
+    readme = build_timeseries_yearly_readme(
+        dataset="logger",
+        year=year,
+        resolution=resolution,
+        notes=(
+            "Source loader: biochar_app.scripts.data_loading.load_logger_data\n"
+            f"Ratios included as separate file: {'yes' if ratios_included else 'no'}"
+        ),
+        df=logger_df,
+        unit_system=unit_system,
+    )
+    files.append(("README.txt", readme.encode("utf-8")))
+    return files
+
 
 def _load_weather_download_df(year: int, resolution: str) -> pd.DataFrame:
     try:
@@ -512,33 +552,36 @@ async def bulk_download(request: Request, payload: dict[str, Any]):
             raise HTTPException(status_code=400, detail=f"Invalid resolution '{resolution}' in key: {key}")
 
         if dataset == "loggers":
-            logger_df = _load_logger_download_df(year=year, resolution=resolution)
-            csv_bytes = logger_df.to_csv(index=False).encode("utf-8")
-            files.append((f"biochar_loggers_{year}_{resolution}.csv", csv_bytes))
+            enabled_years = {
+                item.strip()
+                for item in os.getenv("BIOCHAR_PREBUILT_LOGGER_YEARS", "").split(",")
+            }
+            if (
+                resolution == "15min"
+                and unit_system in {"us", "metric"}
+                and str(year) in enabled_years
+            ):
+                current = await run_in_threadpool(open_current_archive, year, unit_system)
+                if current is None:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="The current logger ZIP is temporarily unavailable.",
+                        headers={"Retry-After": "60"},
+                    )
 
-            ratios_pq = _logger_ratios_parquet_path(year, resolution)
-            ratios_included = False
-            if ratios_pq is not None and ratios_pq.exists():
-                ratios_df = _read_parquet_df(ratios_pq)
-                numeric_columns = ratios_df.select_dtypes(include="number").columns
-                ratios_df[numeric_columns] = ratios_df[numeric_columns].round(3)
-                ratios_bytes = ratios_df.to_csv(index=False).encode("utf-8")
-                files.append(
-                    (f"biochar_loggers_{year}_{resolution}_ratios.csv", ratios_bytes)
+                stream, size = current
+                return StreamingResponse(
+                    iter(lambda: stream.read(1024 * 1024), b""),
+                    media_type="application/zip",
+                    headers={
+                        "Content-Disposition": f'attachment; filename="{archive_name(year)}"',
+                        "Content-Length": str(size),
+                        "X-Biochar-Zip-Source": "prebuilt",
+                    },
+                    background=BackgroundTask(stream.close),
                 )
-                ratios_included = True
 
-            readme = build_timeseries_yearly_readme(
-                dataset="logger",
-                year=year,
-                resolution=resolution,
-                notes=(
-                    "Source loader: biochar_app.scripts.data_loading.load_logger_data\n"
-                    f"Ratios included as separate file: {'yes' if ratios_included else 'no'}"
-                ),
-                df=logger_df,
-                unit_system=unit_system,
-            )
+            files = build_logger_download_files(year, resolution, unit_system)
 
         else:
             weather_df = _load_weather_download_df(year=year, resolution=resolution)
@@ -553,8 +596,7 @@ async def bulk_download(request: Request, payload: dict[str, Any]):
                 df=weather_df,
                 unit_system=unit_system,
             )
-
-        files.append(("README.txt", readme.encode("utf-8")))
+            files.append(("README.txt", readme.encode("utf-8")))
 
     elif dataset in MANAGEMENT_DATASETS:
         csv_path, dataset_label, filename_pattern = MANAGEMENT_DATASETS[dataset]
