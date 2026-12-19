@@ -578,6 +578,16 @@ def _publish_operational_update(year: int, run_dir: Path, *, restart: bool) -> d
     if pd.isna(logger_latest) or pd.isna(weather_latest):
         raise RuntimeError("publication output has no valid latest timestamp")
 
+    for unit_system in ("us", "metric"):
+        subprocess.run(
+            [
+                sys.executable, "-m", "biochar_app.scripts.build_logger_download",
+                str(year), "--unit-system", unit_system,
+            ],
+            cwd=REPO_ROOT,
+            check=True,
+        )
+
     try:
         seasonal_cache = warm_standard_gseason_caches()
     except Exception as exc:
