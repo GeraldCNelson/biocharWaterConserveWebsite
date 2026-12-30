@@ -793,7 +793,7 @@ body:has(.lab-results-pane.active) {
     border: 1px solid var(--bs-border-color, #dee2e6);
     border-radius: 0.5rem;
     background: #f8f9fa;
-    font-size: 0.9rem;
+    font-size: 0.76rem;
     line-height: 1.3;
 }
 
