@@ -769,6 +769,18 @@ input[type="submit"]:hover,
     }
 }
 
+/* Override the outer body padding from embedded articles on lab tabs. */
+body:has(.lab-results-pane.active) {
+    padding-inline: min(3vw, 37px);
+    max-width: none;
+}
+
+@media (max-width: 767.98px) {
+    body:has(.lab-results-pane.active) {
+        padding-inline: 0;
+    }
+}
+
 .lab-results-layout {
     --lab-contents-offset: calc(var(--lab-header-height, 6rem) + 1rem);
 }
@@ -920,15 +932,13 @@ input[type="submit"]:hover,
     width: 5.5rem !important;
 }
 
-#nir .nir-content table th:not(:first-child),
-#nir .nir-content table td:not(:first-child),
-#soilbio .nir-content table th:not(:first-child),
-#soilbio .nir-content table td:not(:first-child),
-#soilchem .nir-content table th:not(:first-child),
-#soilchem .nir-content table td:not(:first-child),
-#biomass-field .nir-content table th:not(:first-child),
-#biomass-field .nir-content table td:not(:first-child) {
-    width: 5.0rem !important;
+.lab-results-pane .nir-content table thead th:not(:first-child) {
+    width: 5rem;
+}
+
+.lab-results-pane .nir-content table thead .lab-date-heading {
+    width: 3.25rem;
+    line-height: 1.15;
 }
 
 #nir .nir-content table thead th,

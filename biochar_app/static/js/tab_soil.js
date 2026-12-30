@@ -4,7 +4,7 @@
 // Uses shared helpers in tables.js so Soil/NIR/Biomass all behave consistently.
 
 import { makeSetSectionTitle, renderLabContents } from "./tab_ui.js?v=lab-contents-1";
-import { normalizePayload, renderOneSetFromPayload } from "./tables.js";
+import { normalizePayload, renderOneSetFromPayload } from "./tables.js?v=lab-date-columns-1";
 import { fetchJson } from "./api_requests.js";
 import { showLoadingOverlay, hideLoadingOverlay } from "./ui_loading.js";
 

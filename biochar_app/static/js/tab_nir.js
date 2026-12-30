@@ -9,7 +9,7 @@
 // - Legacy single-set:  { title, periods, variables, rows, rowLabels, data }
 
 import { makeSetSectionTitle, renderLabContents } from "./tab_ui.js?v=lab-contents-1";
-import { normalizePayload, renderOneSetFromPayload } from "./tables.js";
+import { normalizePayload, renderOneSetFromPayload } from "./tables.js?v=lab-date-columns-1";
 import { fetchJson } from "./api_requests.js";
 import { showLoadingOverlay, hideLoadingOverlay, startLoadingDots, stopLoadingDots } from "./ui_loading.js";
 
