@@ -668,7 +668,19 @@ export function buildTableForVariable(setPayload, variableKey, variableLabel, va
 
   for (const p of periods) {
     const th = document.createElement("th");
-    th.textContent = safeStr(p.label, safeStr(p.key, ""));
+    th.scope = "col";
+    const label = safeStr(p.label, safeStr(p.key, ""));
+    const date = /^(\d{4})-(\d{2}-\d{2})$/.exec(label);
+    if (date) {
+      th.classList.add("lab-date-heading");
+      th.setAttribute("aria-label", label);
+      const time = document.createElement("time");
+      time.dateTime = label;
+      time.append(date[1], document.createElement("br"), date[2]);
+      th.appendChild(time);
+    } else {
+      th.textContent = label;
+    }
     trh.appendChild(th);
   }
   thead.appendChild(trh);

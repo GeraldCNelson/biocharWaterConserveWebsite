@@ -36,7 +36,7 @@ def test_deep_links_are_initialized_after_tab_renderers_are_wired() -> None:
     template = TEMPLATE.read_text(encoding="utf-8")
 
     assert 'from "./deep_links.js?v=lab-contents-1"' in source
-    assert "main.js') }}?v=lab-contents-1" in template
+    assert "main.js') }}?v=lab-date-columns-1" in template
     assert source.index("wireTabRender({") < source.index("initializeDeepLinks();")
 
 

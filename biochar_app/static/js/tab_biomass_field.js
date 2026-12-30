@@ -3,7 +3,7 @@
 // Biomass Samples and Fertilizer Recommendations tab renderer.
 
 import { fetchJson } from "./api_requests.js";
-import { normalizePayload, renderOneSetFromPayload } from "./tables.js?v=20261019-biomass-1";
+import { normalizePayload, renderOneSetFromPayload } from "./tables.js?v=lab-date-columns-1";
 import { makeSetSectionTitle, renderLabContents } from "./tab_ui.js?v=lab-contents-1";
 
 export async function renderBiomassFieldTables() {

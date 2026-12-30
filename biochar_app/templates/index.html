@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="{{ url_for('static', path='css/bootstrap.min.css') }}"/>
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"/>
-    <link rel="stylesheet" href="{{ url_for('static', path='css/styles.css') }}?v=lab-contents-3"/>
+    <link rel="stylesheet" href="{{ url_for('static', path='css/styles.css') }}?v=lab-date-columns-1"/>
     <link rel="icon" href="{{ url_for('static', path='images/favicon.ico') }}"/>
 
     <!-- Fonts -->
@@ -60,7 +60,7 @@
     </script>
 
     <!-- 🚨 SINGLE ES MODULE ENTRYPOINT -->
-    <script type="module" src="{{ url_for('static', path='js/main.js') }}?v=lab-contents-1"></script>
+    <script type="module" src="{{ url_for('static', path='js/main.js') }}?v=lab-date-columns-1"></script>
 
     <!-- MathJax -->
     <script>
@@ -661,8 +661,8 @@
             </div>
 
             <!-- Pasture Quality Metrics Pane -->
-            <div class="tab-pane fade" id="nir" role="tabpanel" aria-labelledby="nir-tab">
-                <div class="container-fluid mt-2">
+            <div class="tab-pane fade lab-results-pane" id="nir" role="tabpanel" aria-labelledby="nir-tab">
+                <div class="container-fluid mt-2 px-0">
                     <h4 class="mb-2">Pasture Quality Metrics</h4>
                     <p class="text-muted mb-2">
                         Rows: STRIP 1–4 plus ratios (S1/S2 and S3/S4). Columns: sampling events.
@@ -757,8 +757,8 @@
             </div>
 
             <!-- Biomass Samples and Fertilizer Recommendations Pane -->
-            <div class="tab-pane fade" id="biomass-field" role="tabpanel" aria-labelledby="biomass-field-tab">
-                <div class="container-fluid mt-2">
+            <div class="tab-pane fade lab-results-pane" id="biomass-field" role="tabpanel" aria-labelledby="biomass-field-tab">
+                <div class="container-fluid mt-2 px-0">
                     <h4 class="mb-2">Biomass Samples and Fertilizer Recommendations</h4>
                     <p class="text-muted mb-2">
                         Annual strip totals summarize the dry field-sample weights. Sample-level
@@ -770,8 +770,8 @@
             </div>
 
             <!-- Soil Biological Health Pane -->
-            <div class="tab-pane fade" id="soilbio" role="tabpanel" aria-labelledby="soilbio-tab">
-                <div class="container-fluid mt-2">
+            <div class="tab-pane fade lab-results-pane" id="soilbio" role="tabpanel" aria-labelledby="soilbio-tab">
+                <div class="container-fluid mt-2 px-0">
                     <h4 class="mb-2">Soil Biological Health</h4>
                     <p class="text-muted mb-2">
                         Rows: STRIP 1–4 (0–12 in). Columns: sampling events. Values shown are strip means.
@@ -781,8 +781,8 @@
             </div>
 
             <!-- Soil Chemistry Pane -->
-            <div class="tab-pane fade" id="soilchem" role="tabpanel" aria-labelledby="soilchem-tab">
-                <div class="container-fluid mt-2">
+            <div class="tab-pane fade lab-results-pane" id="soilchem" role="tabpanel" aria-labelledby="soilchem-tab">
+                <div class="container-fluid mt-2 px-0">
                     <h4 class="mb-2">Soil Chemistry</h4>
                     <p class="text-muted mb-2">
                         Rows: STRIP 1–4 (0–12 in). Columns: sampling events. Values shown are strip means.
