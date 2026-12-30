@@ -30,6 +30,7 @@ DEFAULT_ARCHIVE_ROOT = Path(
     )
 )
 ARCHIVE_START_YEAR = int(ARCHIVE_SETTINGS["start_year"])
+LOGGER_FIXED_STANDARD_TZ = "Etc/GMT+7"
 CSV_FLOAT_FORMAT = f"%.{int(DOWNLOAD_SETTINGS['csv_decimal_places'])}f"
 VALUE_COLUMNS = (
     "BattV_Min",

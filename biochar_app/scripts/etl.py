@@ -83,6 +83,7 @@ from datetime import datetime
 import pandas as pd
 from pandas import Series
 
+from biochar_app.pakbus.core.archive import LOGGER_FIXED_STANDARD_TZ
 from biochar_app.config import (
     CS650_SENSING_VOLUME_CM3,
     SENSOR_DEPTH_VALUES,
@@ -455,7 +456,6 @@ LOGGER_CLOCK_CORRECTIONS: dict[str, list[tuple[str, int]]] = {
 
 # Fixed Mountain Standard Time base used before converting to civil Denver time.
 # (Etc/GMT+7 is fixed UTC-7; the sign is reversed by POSIX convention.)
-LOGGER_FIXED_STANDARD_TZ = "Etc/GMT+7"
 
 # Documentation metadata for LOGGER_CLOCK_CORRECTIONS.
 #
@@ -1228,32 +1228,35 @@ def _read_pakbus_archive(
     fixed-MST logger clock before applying the same correction pipeline used
     for PC400 TOA5 files.
     """
-    archive_path = archive_root / str(year) / "logger_data.csv"
-    if not archive_path.exists():
+    # The last local evening is stored in the next UTC archive.
+    end = pd.Timestamp(year + 1, 1, 1)
+    station_frames = []
+    for archive_year in (year, year + 1):
+        archive_path = archive_root / str(archive_year) / "logger_data.csv"
+        if not archive_path.exists():
+            continue
+
+        data = pd.read_csv(archive_path, low_memory=False)
+        required = {"station", "Datetime", "RecNbr"}
+        missing = required.difference(data.columns)
+        if missing:
+            raise ValueError(f"{archive_path}: missing PakBus archive columns: {', '.join(sorted(missing))}")
+
+        data = data.loc[data["station"].astype(str).str.upper().eq(tag.upper())].copy()
+        timestamps = pd.to_datetime(data["Datetime"], errors="coerce", utc=True)
+        invalid = int(timestamps.isna().sum())
+        if invalid:
+            raise ValueError(f"{archive_path}: {invalid} invalid PakBus timestamps for {tag}")
+
+        data["timestamp"] = timestamps.dt.tz_convert(LOGGER_FIXED_STANDARD_TZ).dt.tz_localize(None)
+        if archive_year != year:
+            data = data.loc[data["timestamp"] < end]
+        if not data.empty:
+            station_frames.append(data)
+
+    if not station_frames:
         return None
-
-    data = pd.read_csv(archive_path, low_memory=False)
-    required = {"station", "Datetime", "RecNbr"}
-    missing = sorted(required.difference(data.columns))
-    if missing:
-        raise ValueError(
-            f"{archive_path}: missing PakBus archive columns: {', '.join(missing)}"
-        )
-
-    data["station"] = data["station"].astype(str).str.upper()
-    data = data.loc[data["station"] == tag.upper()].copy()
-    if data.empty:
-        return None
-
-    timestamps = pd.to_datetime(data["Datetime"], errors="coerce", utc=True)
-    invalid = int(timestamps.isna().sum())
-    if invalid:
-        raise ValueError(
-            f"{archive_path}: {invalid} invalid PakBus timestamps for {tag}"
-        )
-    data["timestamp"] = (
-        timestamps.dt.tz_convert(LOGGER_FIXED_STANDARD_TZ).dt.tz_localize(None)
-    )
+    data = pd.concat(station_frames, ignore_index=True)
     data = data.rename(columns={"RecNbr": "RECORD"})
     return data.drop(columns=["station", "logger_id", "Datetime"], errors="ignore")
 
