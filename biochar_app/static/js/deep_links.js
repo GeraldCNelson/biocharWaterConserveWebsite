@@ -134,7 +134,7 @@ function resolveTab(requested) {
  * @param {ParentNode} root
  * @returns {void}
  */
-function addHeadingAnchors(root) {
+export function addHeadingAnchors(root) {
   const headings = root.querySelectorAll(
     ".tab-pane h1:not([id]), .tab-pane h2:not([id]), .tab-pane h3:not([id]), " +
       ".tab-pane h4:not([id]), .tab-pane h5:not([id]), .tab-pane h6:not([id])"

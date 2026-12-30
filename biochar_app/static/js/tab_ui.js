@@ -1,5 +1,7 @@
 // biochar_app/static/js/tab_ui.js
 
+import { addHeadingAnchors } from "./deep_links.js?v=lab-contents-1";
+
 /**
  * Shared section title builder for “table tabs” (NIR / Soil / Biomass).
  *
@@ -42,4 +44,51 @@ export function makeSetSectionTitle(titleText, subtitleText = "", variant = "nir
   }
 
   return section;
+}
+
+let headerObserver;
+
+/**
+ * Link to the sections and tables the lab renderer actually produced.
+ * @param {HTMLElement} container
+ */
+export function renderLabContents(container) {
+  const nav = container.closest(".lab-results-layout")?.querySelector(".lab-contents");
+  if (!(nav instanceof HTMLElement)) return;
+
+  addHeadingAnchors(container);
+  const list = document.createElement("ul");
+  let items = null;
+  for (const heading of container.querySelectorAll("h4[id], h6[id]")) {
+    const entry = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = `#${heading.id}`;
+    link.textContent = heading.textContent;
+    heading.setAttribute("tabindex", "-1");
+    entry.appendChild(link);
+
+    if (heading.tagName === "H4") {
+      list.appendChild(entry);
+      items = document.createElement("ul");
+      entry.appendChild(items);
+    } else {
+      (items ?? list).appendChild(entry);
+    }
+  }
+
+  if (!list.childElementCount) return;
+  nav.appendChild(list);
+  nav.hidden = false;
+
+  const header = document.getElementById("sticky-header");
+  if (header && !headerObserver) {
+    const updateHeaderHeight = () => {
+      document.documentElement.style.setProperty(
+        "--lab-header-height", `${header.getBoundingClientRect().height}px`
+      );
+    };
+    updateHeaderHeight();
+    headerObserver = new ResizeObserver(updateHeaderHeight);
+    headerObserver.observe(header);
+  }
 }

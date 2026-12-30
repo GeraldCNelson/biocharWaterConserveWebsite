@@ -8,7 +8,7 @@
 // - Standard multi-set: { title, sets: [ ... ] }
 // - Legacy single-set:  { title, periods, variables, rows, rowLabels, data }
 
-import { makeSetSectionTitle } from "./tab_ui.js";
+import { makeSetSectionTitle, renderLabContents } from "./tab_ui.js?v=lab-contents-1";
 import { normalizePayload, renderOneSetFromPayload } from "./tables.js";
 import { fetchJson } from "./api_requests.js";
 import { showLoadingOverlay, hideLoadingOverlay, startLoadingDots, stopLoadingDots } from "./ui_loading.js";
@@ -21,7 +21,8 @@ export async function renderNirTables() {
   }
 
   // Prevent double-render if the user clicks tabs repeatedly
-  if (container.dataset.rendered === "true") return;
+  if (container.dataset.rendered || container.dataset.rendering) return;
+  container.dataset.rendering = "true";
 
   container.innerHTML = "";
 
@@ -52,6 +53,7 @@ export async function renderNirTables() {
       renderOneSetFromPayload(section, setPayload);
     }
 
+    renderLabContents(container);
     container.dataset.rendered = "true";
 
   } catch (err) {
@@ -62,5 +64,7 @@ export async function renderNirTables() {
     div.className = "alert alert-danger";
     div.textContent = "Failed to load NIR tables. Check server logs.";
     container.appendChild(div);
+  } finally {
+    delete container.dataset.rendering;
   }
 }

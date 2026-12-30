@@ -4,7 +4,7 @@
 
 import { fetchJson } from "./api_requests.js";
 import { normalizePayload, renderOneSetFromPayload } from "./tables.js?v=20261019-biomass-1";
-import { makeSetSectionTitle } from "./tab_ui.js";
+import { makeSetSectionTitle, renderLabContents } from "./tab_ui.js?v=lab-contents-1";
 
 export async function renderBiomassFieldTables() {
   const container = document.getElementById("biomass-field-content");
@@ -14,7 +14,8 @@ export async function renderBiomassFieldTables() {
   }
 
   // Prevent double-render if the user clicks tabs repeatedly
-  if (container.dataset.rendered === "true") return;
+  if (container.dataset.rendered || container.dataset.rendering) return;
+  container.dataset.rendering = "true";
 
   container.innerHTML = "";
 
@@ -55,6 +56,7 @@ export async function renderBiomassFieldTables() {
       renderOneSetFromPayload(section, setPayload);
     }
 
+    renderLabContents(container);
     container.dataset.rendered = "true";
   } catch (err) {
     console.error("Failed to render Biomass Field tables:", err);
@@ -64,5 +66,7 @@ export async function renderBiomassFieldTables() {
     div.className = "alert alert-danger";
     div.textContent = "Failed to load Biomass Field tables. Check server logs.";
     container.appendChild(div);
+  } finally {
+    delete container.dataset.rendering;
   }
 }
