@@ -36,7 +36,9 @@ from biochar_app.config.pakbus import (
 )
 from biochar_app.pakbus.core.client import quick_port_check_ipv6
 from biochar_app.pakbus.core.archive import (
+    ARCHIVE_START_YEAR,
     DEFAULT_ARCHIVE_ROOT,
+    LOGGER_FIXED_STANDARD_TZ,
     audit_archive_candidate,
     audit_archive_continuity,
     plan_archive_download_window,
@@ -539,9 +541,14 @@ def _build_success_email_body(report: dict) -> str:
     return message
 
 
-def _publish_operational_update(year: int, run_dir: Path, *, restart: bool) -> dict:
-    """Run ETL, verify current outputs, and restart the website service."""
-    log_path = run_dir / "operational_update.log"
+def _publication_years(frame: pd.DataFrame) -> list[int]:
+    timestamps = pd.to_datetime(frame["Datetime"], utc=True)
+    logger_years = timestamps.dt.tz_convert(LOGGER_FIXED_STANDARD_TZ).dt.year
+    return sorted({int(year) for year in logger_years if year >= ARCHIVE_START_YEAR})
+
+
+def _build_operational_outputs(year: int, log_path: Path) -> dict:
+    """Run ETL and verify the outputs for one logger year."""
     command = [
         sys.executable, "-m", "biochar_app.scripts.etl",
         "--year", str(year), "--operational-update",
@@ -588,12 +595,34 @@ def _publish_operational_update(year: int, run_dir: Path, *, restart: bool) -> d
             check=True,
         )
 
+    return {
+        "year": year,
+        "operational_log": str(log_path),
+        "logger_latest_timestamp": logger_latest.isoformat(),
+        "weather_latest_timestamp": weather_latest.isoformat(),
+        "logger_rows": int(len(logger_frame)),
+        "weather_rows": int(len(weather_frame)),
+        "irrigation": irrigation,
+    }
+
+
+def _publish_operational_update(years: list[int], run_dir: Path, *, restart: bool) -> dict:
+    """Build all affected years before restarting the acquisition website."""
+    if not years:
+        raise ValueError("Accepted download has no publishable logger years")
+
+    year_outputs = [
+        _build_operational_outputs(
+            year, run_dir / ("operational_update.log" if year == years[-1] else f"operational_update_{year}.log")
+        )
+        for year in years
+    ]
     try:
         seasonal_cache = warm_standard_gseason_caches()
     except Exception as exc:
         seasonal_cache = {
             "status": "failed",
-            "year": int(year),
+            "year": years[-1],
             "detail": f"{type(exc).__name__}: {exc}",
         }
 
@@ -617,14 +646,10 @@ def _publish_operational_update(year: int, run_dir: Path, *, restart: bool) -> d
 
     return {
         "status": "published",
-        "operational_log": str(log_path),
-        "logger_latest_timestamp": logger_latest.isoformat(),
-        "weather_latest_timestamp": weather_latest.isoformat(),
-        "logger_rows": int(len(logger_frame)),
-        "weather_rows": int(len(weather_frame)),
+        **year_outputs[-1],
+        "year_outputs": year_outputs,
         "website_service": restart_status,
         "seasonal_cache": seasonal_cache,
-        "irrigation": irrigation,
     }
 
 
@@ -1352,8 +1377,9 @@ def main(argv: list[str] | None = None) -> int:
             and not args.skip_publication
         ):
             try:
+                years = _publication_years(frame)
                 report["publication"] = _publish_operational_update(
-                    started.year,
+                    years,
                     run_dir,
                     restart=not args.skip_restart,
                 )
@@ -1378,7 +1404,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.publish_production:
                     try:
                         report["publication"]["production"] = _publish_to_production(
-                            started.year,
+                            years[-1],
                             run_dir,
                         )
                     except Exception as exc:

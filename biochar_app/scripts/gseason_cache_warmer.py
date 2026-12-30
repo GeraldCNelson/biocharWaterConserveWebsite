@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 from time import perf_counter
 from typing import Any, Iterable
 
 from biochar_app.config.core import (
     DEFAULT_GSEASON_PERIODS,
+    DEFAULT_YEAR,
     SENSOR_DEPTH_CODES,
     STRIPS,
     VARIABLES,
     YEARS,
 )
+from biochar_app.config.paths import PARQUET_SUMMARY_DIR
 from biochar_app.scripts.data_loading import clear_logger_data_cache, load_logger_data
 from biochar_app.scripts.gseason_materialized_cache import (
     load_materialized_gseason_summary,
@@ -136,12 +139,23 @@ def warm_standard_gseason_cache(
     }
 
 
+def standard_cache_years() -> list[int]:
+    """Include all years through the website default and later years with data."""
+    source_dir = Path(PARQUET_SUMMARY_DIR) / "15min"
+    return [
+        year for year in YEARS
+        if year <= DEFAULT_YEAR or (source_dir / f"{year}_15min.parquet").is_file()
+    ]
+
+
 def warm_standard_gseason_caches(
-    years: Iterable[int] = YEARS,
+    years: Iterable[int] | None = None,
     *, verify_only: bool = False,
 ) -> dict[str, Any]:
     """Verify all configured years, computing only missing or stale entries."""
     started = perf_counter()
+    if years is None:
+        years = standard_cache_years()
     results = [warm_standard_gseason_cache(int(year), **({"verify_only": True} if verify_only else {})) for year in years]
     return {
         "status": "warmed",

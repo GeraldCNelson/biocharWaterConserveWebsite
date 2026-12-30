@@ -242,10 +242,16 @@ regen_remote_files() {
 
 verify_remote_cache() {
   log "Verifying transferred seasonal-summary caches without rebuilding..."
+  local cache_years
+  cache_years=$(cd "${LOCAL_REPO}" && "${LOCAL_PYTHON}" -c \
+    'from biochar_app.scripts.gseason_cache_warmer import standard_cache_years; print(*standard_cache_years())')
+  [[ -n "${cache_years}" ]] || die "No seasonal cache years to verify."
   run_remote "
     set -e
     cd '${REMOTE_REPO}'
-    '${REMOTE_PYTHON}' -m biochar_app.scripts.gseason_cache_warmer --all-years --verify-only
+    for cache_year in ${cache_years}; do
+      '${REMOTE_PYTHON}' -m biochar_app.scripts.gseason_cache_warmer --year \$cache_year --verify-only
+    done
   "
 }
 
