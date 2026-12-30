@@ -34,7 +34,7 @@ from biochar_app.config.experiment_config import (
 # Experiment structure
 # ---------------------------------------------------------------------
 
-YEARS = [2023, 2024, 2025, 2026]
+YEARS = [2023, 2024, 2025, 2026, 2027]
 VALUE_COLS_2024_PLUS = [
     "BattV_Min",
     "VWC_1_Avg", "EC_1_Avg", "T_1_Avg",
