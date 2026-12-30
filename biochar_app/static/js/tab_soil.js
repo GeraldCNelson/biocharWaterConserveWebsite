@@ -3,7 +3,7 @@
 // Simple renderer for Soil Chemistry + Soil Biological Health tabs.
 // Uses shared helpers in tables.js so Soil/NIR/Biomass all behave consistently.
 
-import { makeSetSectionTitle } from "./tab_ui.js";
+import { makeSetSectionTitle, renderLabContents } from "./tab_ui.js?v=lab-contents-1";
 import { normalizePayload, renderOneSetFromPayload } from "./tables.js";
 import { fetchJson } from "./api_requests.js";
 import { showLoadingOverlay, hideLoadingOverlay } from "./ui_loading.js";
@@ -30,7 +30,8 @@ async function renderSoilTab({
   }
 
   // Prevent double-render if the user clicks tabs repeatedly
-  if (container.dataset.rendered === "true") return;
+  if (container.dataset.rendered || container.dataset.rendering) return;
+  container.dataset.rendering = "true";
 
   // Show overlay and clear content
   container.innerHTML = "";
@@ -68,6 +69,7 @@ async function renderSoilTab({
       renderOneSetFromPayload(bodyEl, setPayload);
     }
 
+    renderLabContents(container);
     container.dataset.rendered = "true";
   } catch (err) {
     console.error(`Failed to render ${containerId}:`, err);
@@ -78,6 +80,7 @@ async function renderSoilTab({
     container.appendChild(div);
   } finally {
     hideLoadingOverlay(container);
+    delete container.dataset.rendering;
   }
 }
 

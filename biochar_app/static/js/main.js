@@ -3,9 +3,9 @@
 
 // 1) Config / constants
 import { fetchMarkdownFiles } from "./config.js";
-import { renderNirTables } from "./tab_nir.js";
-import { renderSoilChemTable, renderSoilBioTable } from "./tab_soil.js";
-import { renderBiomassFieldTables } from "./tab_biomass_field.js?v=20261019-biomass-1";
+import { renderNirTables } from "./tab_nir.js?v=lab-contents-1";
+import { renderSoilChemTable, renderSoilBioTable } from "./tab_soil.js?v=lab-contents-1";
+import { renderBiomassFieldTables } from "./tab_biomass_field.js?v=lab-contents-1";
 import { initSummaryTab } from "./tab_summary.js?v=20261011-bulk-ec-2";
 import { renderGlossary } from "./glossary.js?v=20261011-bulk-ec-2";
 
@@ -24,7 +24,7 @@ import { debugLog, debugGroup } from "./debug_utils.js";
 
 // 4) Markdown loader
 import { loadMarkdownContent } from "./markdown.js";
-import { initializeDeepLinks } from "./deep_links.js?v=20261111-draft-report-1";
+import { initializeDeepLinks } from "./deep_links.js?v=lab-contents-1";
 
 // 5) UI controls (dropdowns, unit toggle, etc.)
 import {
