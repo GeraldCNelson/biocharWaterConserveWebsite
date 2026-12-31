@@ -433,6 +433,11 @@ def _build_report_email_body(report: dict) -> str:
             next_steps.append("Check the gateway/network endpoint before testing individual stations.")
     if report.get("status") == "failed_download":
         next_steps.append("Review the downloader service log and retry after correcting the reported process error.")
+    if report.get("status") == "publication_failed":
+        next_steps.append(
+            "Review the operational ETL log and retry publication from the validated archive "
+            "after correcting the failure."
+        )
     if production.get("status") == "failed":
         next_steps.append(
             "Review the production publication log, then rerun deploy.sh after correcting the failure."
