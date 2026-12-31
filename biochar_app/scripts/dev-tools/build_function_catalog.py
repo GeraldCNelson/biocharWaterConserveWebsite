@@ -130,8 +130,8 @@ class PythonFunctionVisitor(ast.NodeVisitor):
         self.scope.pop()
 
 
-def iter_source_files(pattern: str) -> Iterable[Path]:
-    for path in sorted(BASE_DIR.rglob(pattern)):
+def iter_source_files(root: Path, pattern: str) -> Iterable[Path]:
+    for path in sorted(root.rglob(pattern)):
         if any(part in SKIP_PARTS for part in path.parts):
             continue
         yield path
@@ -140,7 +140,7 @@ def iter_source_files(pattern: str) -> Iterable[Path]:
 def collect_python_functions() -> tuple[list[FunctionEntry], list[str]]:
     entries: list[FunctionEntry] = []
     errors: list[str] = []
-    for path in iter_source_files("*.py"):
+    for path in iter_source_files(BASE_DIR, "*.py"):
         relative = path.relative_to(BASE_DIR.parent).as_posix()
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=relative)
@@ -266,13 +266,16 @@ def collect_javascript_from_text(
 
 def collect_javascript_functions() -> list[FunctionEntry]:
     entries: list[FunctionEntry] = []
-    for path in iter_source_files("*.js"):
+    for path in iter_source_files(BASE_DIR, "*.js"):
+        if path.name.endswith(".min.js"):
+            continue
         relative = path.relative_to(BASE_DIR.parent).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         entries.extend(collect_javascript_from_text(text, relative))
 
+    # Generated HTML reports embed third-party JS and export boilerplate.
     script_re = re.compile(r"<script\b[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
-    for path in iter_source_files("*.html"):
+    for path in iter_source_files(BASE_DIR / "templates", "*.html"):
         relative = path.relative_to(BASE_DIR.parent).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         for match in script_re.finditer(text):
@@ -306,8 +309,9 @@ def render_markdown(entries: list[FunctionEntry], errors: list[str]) -> str:
         f"- JavaScript functions: **{javascript_count}**",
         f"- Files with Python parse errors: **{len(errors)}**",
         "",
-        "The JavaScript inventory is intentionally heuristic; dynamically created functions",
-        "and some class/object method syntaxes may require manual review.",
+        "The JavaScript inventory covers source files and inline scripts in application",
+        "templates. It omits generated HTML reports and minified or vendored scripts.",
+        "Detection is heuristic, so some JS function and method syntaxes may be missed.",
         "",
     ]
 
