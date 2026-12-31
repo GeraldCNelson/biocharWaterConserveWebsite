@@ -3,6 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from biochar_app.scripts import etl
 from biochar_app.scripts.etl import collect_dataset_metadata_from_processed_outputs
 
 
@@ -56,3 +57,27 @@ def test_global_metadata_refuses_incomplete_year_set(tmp_path: Path) -> None:
             [2023, 2026],
             parquet_dir=tmp_path,
         )
+
+def test_rollover_requires_only_existing_or_targeted_metadata_years(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(etl, "YEARS", [2026, 2027])
+    monkeypatch.setattr(etl, "SOURCE_YEARS", (2026,))
+    monkeypatch.setattr(etl, "DEFAULT_YEAR", 2026)
+    _write_processed_year(tmp_path, 2026, vwc=5.0, air=10.0)
+
+    assert etl._dataset_metadata_years([2026], tmp_path) == [2026]
+    _write_processed_year(tmp_path, 2027, vwc=55.0, air=100.0)
+    weather_path = tmp_path / "summary/weather/15min/2027_15min.parquet"
+    weather_path.unlink()
+    assert etl._dataset_metadata_years([2026], tmp_path) == [2026]
+
+    with pytest.raises(FileNotFoundError, match="2027_15min.parquet"):
+        collect_dataset_metadata_from_processed_outputs(
+            etl._dataset_metadata_years([2027], tmp_path), parquet_dir=tmp_path,
+        )
+
+    _write_processed_year(tmp_path, 2027, vwc=55.0, air=100.0)
+    assert etl._dataset_metadata_years([2026], tmp_path) == [2026, 2027]
+
+    monkeypatch.setattr(etl, "SOURCE_YEARS", (2026, 2027))
+    weather_path.unlink()
+    assert etl._dataset_metadata_years([2026], tmp_path) == [2026, 2027]

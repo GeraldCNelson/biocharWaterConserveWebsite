@@ -94,6 +94,7 @@ from biochar_app.config.core import (
     COLLECT_PERIOD,
     DEFAULT_GSEASON_PERIODS,
     DEFAULT_TIMEZONE,
+    DEFAULT_YEAR,
     GRANULARITIES,
     LOGGER_LOCATIONS,
     STRIPS,
@@ -102,6 +103,7 @@ from biochar_app.config.core import (
 )
 
 from biochar_app.config.data_sources import BIOCHAR_MASTER_SOURCE
+from biochar_app.config.dataset_metadata import SOURCE_YEARS
 from biochar_app.config.irrigation_config import (
     RAW_DATA_BACKUP_DIR,
     RAW_DATA_BACKUP_INTERVAL_DAYS,
@@ -276,6 +278,26 @@ def write_dataset_metadata(
     logger.info(f"✅ Wrote dataset metadata: {output_path}")
 
 
+def _metadata_product_paths(parquet_dir: Path, year: int) -> tuple[Path, Path]:
+    return (
+        parquet_dir / str(year) / f"{year}_raw_logger.parquet",
+        parquet_dir / "summary" / "weather" / "15min" / f"{year}_15min.parquet",
+    )
+
+
+def _dataset_metadata_years(
+    target_years: list[int],
+    parquet_dir: Path = Path(PARQUET_DIR),
+) -> list[int]:
+    """Include years with complete products and keep published years required."""
+    required = set(target_years) | set(SOURCE_YEARS)
+    required.update(year for year in YEARS if year <= DEFAULT_YEAR)
+    return sorted(
+        year for year in required.union(YEARS)
+        if year in required or all(path.is_file() for path in _metadata_product_paths(parquet_dir, year))
+    )
+
+
 def collect_dataset_metadata_from_processed_outputs(
     years: list[int],
     parquet_dir: Path = Path(PARQUET_DIR),
@@ -291,20 +313,10 @@ def collect_dataset_metadata_from_processed_outputs(
     missing: list[Path] = []
 
     for year in sorted(set(years)):
-        logger_path = parquet_dir / str(year) / f"{year}_raw_logger.parquet"
-        weather_path = (
-            parquet_dir
-            / "summary"
-            / "weather"
-            / "15min"
-            / f"{year}_15min.parquet"
-        )
-
-        for path in (logger_path, weather_path):
-            if not path.exists():
-                missing.append(path)
-
-        if not logger_path.exists() or not weather_path.exists():
+        logger_path, weather_path = _metadata_product_paths(parquet_dir, year)
+        absent_paths = [path for path in (logger_path, weather_path) if not path.is_file()]
+        if absent_paths:
+            missing.extend(absent_paths)
             continue
 
         logger_df = pd.read_parquet(logger_path)
@@ -2119,8 +2131,9 @@ def generate_summaries(years: list[int], *, include_weather: bool = True) -> Non
                 download_url=coag_download_url,
                 builder_url=builder_url,
             )
-    global_metadata = collect_dataset_metadata_from_processed_outputs(list(YEARS))
-    write_dataset_metadata(global_metadata, list(YEARS))
+    metadata_years = _dataset_metadata_years(years)
+    global_metadata = collect_dataset_metadata_from_processed_outputs(metadata_years)
+    write_dataset_metadata(global_metadata, metadata_years)
     logger.info("🎉 ETL complete.")
 
 def resolve_target_year(cli_year: Optional[int] = None) -> int:

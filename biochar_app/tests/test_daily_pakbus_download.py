@@ -608,3 +608,9 @@ def test_report_email_includes_failed_production_publication() -> None:
 
     assert "production website: failed (SSH failed)" in body
     assert "Review the production publication log" in body
+
+
+def test_publication_failure_email_recommends_retry_from_archive() -> None:
+    body = _build_report_email_body({"status": "publication_failed"})
+    assert "retry publication from the validated archive" in body
+    assert "No action is required" not in body
