@@ -1,4 +1,36 @@
 #!/usr/bin/env bash
+
+# Script metadata
+# ---------------
+# Name:
+#   sync-published-data
+# Purpose:
+#   Pull website-ready Parquet datasets and/or prebuilt download archives from
+#   the production or test server into a local repository checkout.
+# Primary inputs:
+#   Remote biochar_app/data-processed/parquet and downloads directories reached
+#   through the biochar-webserver or biochar-test-fetch SSH alias.
+# Primary outputs:
+#   Local biochar_app/data-processed/parquet and/or downloads directories.
+# Source authority:
+#   Production is the default published source. An explicit --source test uses
+#   the acquisition/test server when the newest generated data are required.
+# Safety:
+#   Rsync runs without --delete, so local-only files are retained. --dry-run
+#   contacts the selected server to preview transfers without writing local data
+#   or creating destination directories.
+# Dependencies:
+#   Bash, SSH access to the selected server, and rsync.
+# Introduced:
+#   2026-09-24 (commit 51d388c, "Add published data sync command").
+# Maintainer:
+#   Biochar Water Conservation project (Gerald Nelson).
+# Version:
+#   1.0.0
+# Example:
+#   tools/sync-published-data --source test --only parquet --dry-run
+#   tools/sync-published-data --source test --only parquet
+
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -85,7 +117,9 @@ fi
 sync_directory() {
   local directory="$1"
   local destination="${repo_root}/biochar_app/data-processed/${directory}/"
-  mkdir -p "${destination}"
+  if [[ "${dry_run}" == false ]]; then
+    mkdir -p "${destination}"
+  fi
   printf 'Updating %s from %s...\n' "${directory}" "${remote}"
   rsync "${rsync_options[@]}" \
     "${remote}:${remote_root}/biochar_app/data-processed/${directory}/" \
