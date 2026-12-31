@@ -11,7 +11,9 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import textwrap
 from dataclasses import dataclass
+from html import unescape
 from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -23,6 +25,27 @@ from biochar_app.config.paths import BASE_DIR  # noqa: E402
 
 OUTPUT_PATH = BASE_DIR / "docs" / "documentation_catalog.md"
 SKIP_PARTS = {".biochar_py313", "node_modules", "__pycache__"}
+FRONT_MATTER = re.compile(
+    r"\A\ufeff?---[ \t]*\r?\n.*?^(?:---|\.\.\.)[ \t]*(?:\r?\n|\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+HTML_BOILERPLATE = re.compile(
+    r"<!--.*?-->|<(head|script|style)\b[^>]*>.*?</\1\s*>",
+    re.IGNORECASE | re.DOTALL,
+)
+SUMMARY_METADATA = re.compile(
+    r"^(?:Analysis date|Audit date|Branch(?: reviewed)?|Document path|Document Status|"
+    r"GitHub repository|Last reviewed|Last Updated|Logger data included through|"
+    r"Project(?: website)?|Recorded|Repository location|Reviewed branch|"
+    r"Review date|Scope|Status|Updated|Version):",
+    re.IGNORECASE,
+)
+SUMMARY_OVERRIDES = {
+    "biochar_app/markdown/outputs_md/help_summary.md": (
+        "Explains how to switch units, filter and refresh Summary Statistics, "
+        "and download the displayed results."
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -37,7 +60,8 @@ class DocumentEntry:
 def clean_markdown(text: str) -> str:
     text = re.sub(r"!\[[^]]*]\([^)]*\)", "", text)
     text = re.sub(r"\[([^]]+)]\([^)]*\)", r"\1", text)
-    text = re.sub(r"[`*_>#]", "", text)
+    text = re.sub(r"(?<!\w)(_{1,3})(\S(?:[^_\n]*\S)?)\1(?!\w)", r"\2", text)
+    text = re.sub(r"[`*>#]", "", text)
     return " ".join(text.split()).strip()
 
 
@@ -50,35 +74,41 @@ def document_title(path: Path, text: str) -> str:
 
 
 def document_description(text: str) -> str:
+    text = HTML_BOILERPLATE.sub("", FRONT_MATTER.sub("", text))
+    if re.match(r"\s*<(?:!doctype\s+html|html|body|h[1-6]|p)\b", text, re.IGNORECASE):
+        first_paragraph = re.search(
+            r"<p\b[^>]*>(.*?)</p\s*>", text, re.IGNORECASE | re.DOTALL
+        )
+        if first_paragraph:
+            text = unescape(re.sub(r"<[^>]+>", "", first_paragraph.group(1)))
+            text = " ".join(text.split())
+
     paragraph: list[str] = []
     in_code = False
+    in_metadata = False
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if line.startswith("```"):
-            in_code = not in_code
-            continue
-        if in_code or not line:
+        if line.startswith(("```", "~~~")):
             if paragraph:
                 break
+            in_code = not in_code
+            in_metadata = False
             continue
-        if line.startswith(("#", "---", "|", "- [", "* [")):
+        if in_code:
             continue
-        metadata_line = clean_markdown(line)
-        if re.match(
-            r"^(Document Status|Last Updated|Status|Version|Project|"
-            r"GitHub repository|Project website|Repository location|"
-            r"Reviewed branch|Review date|Scope):",
-            metadata_line,
-            re.IGNORECASE,
-        ):
+        if not line or line.startswith(("#", "---", "|", "- [", "* [")):
+            if paragraph:
+                break
+            in_metadata = False
             continue
-        paragraph.append(line)
-        if len(" ".join(paragraph)) >= 180:
-            break
+        if SUMMARY_METADATA.match(clean_markdown(line)):
+            if paragraph:
+                break
+            in_metadata = True
+        elif not in_metadata:
+            paragraph.append(line)
     description = clean_markdown(" ".join(paragraph))
-    if len(description) > 220:
-        description = description[:217].rstrip() + "..."
-    return description or "No summary found."
+    return textwrap.shorten(description, width=220, placeholder="...") or "No summary found."
 
 
 def classify(path: Path) -> tuple[str, str]:
@@ -154,13 +184,14 @@ def collect_documents() -> list[DocumentEntry]:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         category, status = classify(path)
+        relative_path = path.relative_to(REPOSITORY_ROOT).as_posix()
         entries.append(
             DocumentEntry(
                 title=document_title(path, text),
-                path=path.relative_to(BASE_DIR.parent).as_posix(),
+                path=relative_path,
                 category=category,
                 status=status,
-                description=document_description(text),
+                description=SUMMARY_OVERRIDES.get(relative_path) or document_description(text),
             )
         )
     return entries
